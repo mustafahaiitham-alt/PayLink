@@ -13,6 +13,26 @@ jobs:
   build-lint-test:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: paylink
+          POSTGRES_USER: paylink
+          POSTGRES_PASSWORD: paylink123
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U paylink -d paylink"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/paylink
+      DB_USERNAME: paylink
+      DB_PASSWORD: paylink123
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
