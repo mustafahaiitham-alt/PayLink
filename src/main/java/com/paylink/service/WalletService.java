@@ -100,15 +100,46 @@ public class WalletService {
 
     private BigDecimal getDailyPaymentLimit(String accountType) {
 
-        if ("BASIC".equalsIgnoreCase(accountType)) {
-            return new BigDecimal("5000.00");
+        try {
+            return jdbcTemplate.queryForObject(
+                    "SELECT daily_payment_limit FROM wallet_limits "
+                            + "WHERE account_type = ?",
+                    BigDecimal.class,
+                    accountType.toUpperCase());
+        } catch (org.springframework.dao.EmptyResultDataAccessException ex) {
+            if ("BASIC".equalsIgnoreCase(accountType)) {
+                return new BigDecimal("5000.00");
+            }
+            if ("VERIFIED".equalsIgnoreCase(accountType)) {
+                return new BigDecimal("30000.00");
+            }
+            throw new IllegalArgumentException("Invalid account type");
         }
+    }
 
-        if ("VERIFIED".equalsIgnoreCase(accountType)) {
-            return new BigDecimal("30000.00");
+    public void updateDailyPaymentLimit(String accountType,
+                                        BigDecimal limit,
+                                        String performedBy) {
+        if (limit == null || limit.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    "Daily payment limit must be positive");
         }
-
-        throw new IllegalArgumentException("Invalid account type");
+        int updated = jdbcTemplate.update(
+                "UPDATE wallet_limits SET daily_payment_limit = ?, "
+                        + "updated_at = CURRENT_TIMESTAMP "
+                        + "WHERE account_type = ?",
+                limit, accountType.toUpperCase());
+        if (updated == 0) {
+            throw new IllegalArgumentException(
+                    "Unknown account type: " + accountType);
+        }
+        jdbcTemplate.update(
+                "INSERT INTO administrative_audit_logs "
+                        + "(action, entity_type, entity_id, details, performed_by) "
+                        + "VALUES (?, ?, ?, ?, ?)",
+                "UPDATE_LIMIT", "WALLET_LIMIT",
+                accountType.toUpperCase(),
+                "Daily limit updated to " + limit, performedBy);
     }
 
     private BigDecimal getDailyPaymentUsage(Long walletId) {
