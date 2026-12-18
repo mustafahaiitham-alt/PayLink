@@ -53,7 +53,7 @@ public class NotificationService {
                             + "updated_at = CURRENT_TIMESTAMP "
                             + "WHERE payment_reference = ? "
                             + "AND recipient = ? AND channel = ? "
-                            + "AND status = 'PENDING'",
+                            + "AND status IN ('PENDING', 'RETRYING')",
                     attempt, sent ? "SENT" : "RETRYING",
                     paymentReference, recipient, channel);
             if (sent) {
