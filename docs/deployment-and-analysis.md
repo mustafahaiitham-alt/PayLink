@@ -8,21 +8,26 @@
 4. Stop with `docker compose down`. The named PostgreSQL volume is retained.
 
 The Compose stack starts the app, PostgreSQL, and RabbitMQ and includes
-health checks. RabbitMQ is provisioned but is not currently consumed by
-application code.
+health checks. It enables the transactional outbox publisher and the
+notification/reconciliation consumers.
 
 For versioned local deployment and rollback, use
 `scripts/deploy-local.ps1` and `scripts/rollback-local.ps1`. Deploying a new
-Git commit creates a commit-tagged image and leaves previous local tags
-available. Provide `.env` before running either script.
+Git commit creates a commit-tagged image, waits for `/health`, and restores
+the previous container image if the new deployment does not become healthy.
+Provide `.env` before running either script.
 
 ## CI/CD pipeline
 
 GitHub Actions runs Maven verification (unit and database integration
 tests, JaCoCo coverage gate), Checkstyle, and a Docker image build for push
 and pull-request events. It uploads the JaCoCo HTML/XML report as an
-artifact. This pipeline builds but does not publish or deploy images;
-registry credentials and a target environment have not been configured.
+artifact. The Phase 2 workflow deploys `main` to a self-hosted Windows
+runner, checks `/health`, and attempts to roll back to the previous image if
+the health check fails. The deployment job requires a self-hosted runner and
+the `DB_PASSWORD`, `RABBITMQ_PASSWORD`, and
+`ELECTROCO_V2_SIGNING_SECRET` repository secrets.
+
 
 ## Rollback
 
@@ -65,7 +70,8 @@ retention, and availability targets have not been chosen.
 
 ## Deployment limitations
 
-There is no automated production deployment, registry push, rollback
-automation, secret management, or migration rollback. Do not deploy this
-project to a public environment without authentication, authorization,
+The self-hosted deployment workflow has not been exercised from this
+workspace; the runner and secrets must be configured in GitHub first. There
+is no registry push or migration rollback. Do not deploy this project to a
+public environment without authentication, authorization, production
 provider integrations, secret handling, and operational review.

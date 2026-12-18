@@ -44,6 +44,16 @@ public class PaymentRepository {
         }
     }
 
+    public List<String> findDueUnknownReferences() {
+        return jdbcTemplate.query(
+                "SELECT reference FROM payments "
+                        + "WHERE status = 'UNKNOWN' "
+                        + "AND next_retry_at <= CURRENT_TIMESTAMP "
+                        + "ORDER BY next_retry_at, reference "
+                        + "LIMIT 50 FOR UPDATE SKIP LOCKED",
+                (rs, rowNum) -> rs.getString("reference"));
+    }
+
     public Payment insert(Payment payment) {
         String sql = """
                 INSERT INTO payments

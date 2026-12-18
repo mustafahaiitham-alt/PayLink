@@ -4,7 +4,10 @@ import com.paylink.entity.Biller;
 import com.paylink.entity.BillerService;
 import com.paylink.service.BillerAdapterFactory;
 import com.paylink.service.BillerCatalogService;
+import com.paylink.service.FeeCalculator;
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,11 +23,14 @@ public class BillerController {
 
     private final BillerCatalogService catalogService;
     private final BillerAdapterFactory adapterFactory;
+    private final FeeCalculator feeCalculator;
 
     public BillerController(BillerCatalogService catalogService,
-                            BillerAdapterFactory adapterFactory) {
+                            BillerAdapterFactory adapterFactory,
+                            FeeCalculator feeCalculator) {
         this.catalogService = catalogService;
         this.adapterFactory = adapterFactory;
+        this.feeCalculator = feeCalculator;
     }
 
     @GetMapping
@@ -59,12 +65,42 @@ public class BillerController {
         return catalogService.listServices(code);
     }
 
+    @PostMapping("/{code}/services")
+    public BillerService addService(@PathVariable String code,
+                                    @RequestBody Map<String, Object> body) {
+        return catalogService.addService(
+                code,
+                (String) body.get("code"),
+                (String) body.get("name"),
+                (String) body.get("requiredFields"),
+                (String) body.getOrDefault("performedBy", "ADMIN"));
+    }
+
+    @PutMapping("/services/{serviceId}")
+    public BillerService updateService(
+            @PathVariable Long serviceId,
+            @RequestBody Map<String, Object> body) {
+        return catalogService.updateService(
+                serviceId,
+                (String) body.get("name"),
+                (String) body.get("requiredFields"),
+                (String) body.getOrDefault("status", "ACTIVE"),
+                (String) body.getOrDefault("performedBy", "ADMIN"));
+    }
+
     @PostMapping("/{code}/inquire")
     public Map<String, Object> inquire(
             @PathVariable String code,
             @RequestBody Map<String, Object> body) {
         String reference = (String) body.get("billReference");
-        return adapterFactory.getAdapter(code).inquire(
-                reference, body);
+        Map<String, Object> response = new HashMap<>(
+                adapterFactory.getAdapter(code).inquire(reference, body));
+        BigDecimal amount = new BigDecimal(
+                response.get("amount").toString());
+        BigDecimal fee = feeCalculator.calculateFee(code, amount);
+        response.put("amount", amount);
+        response.put("fee", fee);
+        response.put("totalAmount", amount.add(fee));
+        return response;
     }
 }

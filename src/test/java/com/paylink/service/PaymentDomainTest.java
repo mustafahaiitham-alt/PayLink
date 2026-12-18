@@ -117,6 +117,22 @@ class PaymentDomainTest {
     }
 
     @Test
+    void shouldKeepAcceptedTopUpNetPaymentPendingForCallback() {
+        Payment payment = payment(PaymentStatus.FUNDS_HELD);
+        when(repository.findByReference("PAY-1"))
+                .thenReturn(Optional.of(payment));
+
+        Payment result = paymentService.processPayment(
+                "PAY-1", "ACCEPTED", "TOPUPNET");
+
+        assertEquals(PaymentStatus.SENT_TO_BILLER, result.getStatus());
+        verify(walletService, never()).commitFunds(
+                any(), any(), anyString(), anyString(), anyString());
+        verify(walletService, never()).releaseFunds(
+                any(), any(), anyString(), anyString(), anyString());
+    }
+
+    @Test
     void shouldIgnoreDuplicateCompletedCallback() {
         Payment payment = payment(PaymentStatus.COMPLETED);
         when(repository.findByReference("PAY-1"))

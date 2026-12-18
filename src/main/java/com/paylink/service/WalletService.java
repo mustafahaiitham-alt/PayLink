@@ -1,6 +1,7 @@
 package com.paylink.service;
 
 import com.paylink.entity.Wallet;
+import com.paylink.entity.LedgerEntry;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,6 +59,38 @@ public class WalletService {
         return wallets.isEmpty() ? null : wallets.get(0);
     }
 
+    @Transactional
+    public void updateVerificationLevel(Long walletId, String accountType,
+                                        String performedBy) {
+        if (walletId == null || accountType == null
+                || performedBy == null || performedBy.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Wallet, account type, and performed by are required");
+        }
+        String normalizedType = accountType.trim().toUpperCase();
+        if (!"BASIC".equals(normalizedType)
+                && !"VERIFIED".equals(normalizedType)) {
+            throw new IllegalArgumentException(
+                    "Account type must be BASIC or VERIFIED");
+        }
+        int updated = jdbcTemplate.update(
+                "UPDATE wallets SET account_type = ? "
+                        + "WHERE id = ? AND status = 'ACTIVE'",
+                normalizedType, walletId);
+        if (updated == 0) {
+            throw new IllegalArgumentException(
+                    "Active wallet not found: " + walletId);
+        }
+        jdbcTemplate.update(
+                "INSERT INTO administrative_audit_logs "
+                        + "(action, entity_type, entity_id, details, "
+                        + "performed_by) VALUES (?, ?, ?, ?, ?)",
+                "UPDATE_VERIFICATION", "WALLET",
+                String.valueOf(walletId),
+                "Account type set to " + normalizedType,
+                performedBy);
+    }
+
     public BigDecimal getAvailableBalance(Long walletId) {
 
         String sql = """
@@ -96,6 +129,22 @@ public class WalletService {
         return jdbcTemplate.queryForObject(
                 sql, BigDecimal.class, walletId
         );
+    }
+
+    public List<LedgerEntry> getTransactionHistory(Long walletId) {
+        return jdbcTemplate.query(
+                "SELECT id, wallet_id, entry_type, amount, reference_id, "
+                        + "description, created_at FROM ledger_entries "
+                        + "WHERE wallet_id = ? ORDER BY created_at DESC, id DESC",
+                (rs, rowNum) -> new LedgerEntry(
+                        rs.getLong("id"),
+                        rs.getLong("wallet_id"),
+                        rs.getString("entry_type"),
+                        rs.getBigDecimal("amount"),
+                        rs.getString("reference_id"),
+                        rs.getString("description"),
+                        rs.getTimestamp("created_at").toLocalDateTime()),
+                walletId);
     }
 
     private BigDecimal getDailyPaymentLimit(String accountType) {
@@ -230,6 +279,10 @@ public void topUp(Long walletId, BigDecimal amount,
         throw new IllegalArgumentException("Reference ID is required");
     }
 
+    if (performedBy == null || performedBy.isBlank()) {
+        throw new IllegalArgumentException("Performed by is required");
+    }
+
     String checkSql = """
             SELECT id
             FROM wallets
@@ -241,6 +294,45 @@ public void topUp(Long walletId, BigDecimal amount,
             checkSql,
             Long.class,
             walletId
+    );
+
+    String existingSql = """
+            SELECT amount
+            FROM topup_idempotency
+            WHERE wallet_id = ? AND reference_id = ?
+            """;
+
+    List<BigDecimal> existingAmounts = jdbcTemplate.query(
+            existingSql,
+            (rs, rowNum) -> rs.getBigDecimal("amount"),
+            walletId,
+            referenceId
+    );
+
+    if (!existingAmounts.isEmpty()) {
+
+        BigDecimal existingAmount = existingAmounts.get(0);
+
+        if (existingAmount.compareTo(amount) != 0) {
+            throw new IllegalStateException(
+                    "Reference ID already used with a different amount"
+            );
+        }
+
+        return;
+    }
+
+    String idempotencySql = """
+            INSERT INTO topup_idempotency
+            (wallet_id, reference_id, amount)
+            VALUES (?, ?, ?)
+            """;
+
+    jdbcTemplate.update(
+            idempotencySql,
+            walletId,
+            referenceId,
+            amount
     );
 
     String insertSql = """

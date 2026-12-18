@@ -48,6 +48,35 @@ class NotificationRetryIntegrationTest {
         assertEquals(2, result.attempts());
     }
 
+    @Test
+    void shouldMarkNotificationUndeliveredAfterThreeFailures() {
+        String reference = "NOTIFY-FAILED-" + UUID.randomUUID();
+        NotificationProvider provider = new NotificationProvider() {
+            @Override
+            public String channel() {
+                return "SMS";
+            }
+
+            @Override
+            public boolean send(String recipient, String payload) {
+                return false;
+            }
+        };
+        NotificationService service =
+                new NotificationService(jdbcTemplate, List.of(provider));
+
+        service.send(reference, "+20000000000", "SMS", "Payment failed");
+
+        MapResult result = jdbcTemplate.queryForObject(
+                "SELECT status, attempts FROM notifications "
+                        + "WHERE payment_reference = ?",
+                (rs, rowNum) -> new MapResult(
+                        rs.getString("status"), rs.getInt("attempts")),
+                reference);
+        assertEquals("UNDELIVERED", result.status());
+        assertEquals(3, result.attempts());
+    }
+
     private record MapResult(String status, int attempts) {
     }
 }

@@ -73,3 +73,30 @@ an AI prompt summary, a critique, and the final code location.
 - **Critique:** This is a focused extraction. Other catalog and audit
   services still use `JdbcTemplate` directly and could be separated later.
 - **Final code:** `PaymentRepository`.
+
+## 6. Strategy
+
+- **Problem:** Notification delivery uses different channels, each with its
+  own provider behavior.
+- **Before:** Without a provider strategy, channel-specific rules would be
+  embedded as branches in the notification service.
+- **After:** `NotificationProvider` defines the channel contract;
+  `NotificationService` selects the matching provider at delivery time.
+- **Critique:** This keeps channel behavior replaceable, but current
+  providers are local simulations rather than external SMS, email, or push
+  integrations.
+- **Final code:** `NotificationProvider`, `NotificationService`,
+  `SmsNotificationProvider`, `EmailNotificationProvider`,
+  `PushNotificationProvider`.
+
+## Pattern-to-code map
+
+| Pattern | Code locations |
+|---|---|
+| Adapter | `service/BillerAdapter`, `service/*CoAdapter`, `service/TopUpNetAdapter` |
+| Factory | `service/BillerAdapterFactory` |
+| State | `entity/PaymentStatus`, `service/PaymentService` |
+| Repository | `repository/PaymentRepository` |
+| Strategy | `service/NotificationProvider`, `service/NotificationService`, `service/*NotificationProvider` |
+
+The existing prompt-log and prompt wording are intentionally unchanged.

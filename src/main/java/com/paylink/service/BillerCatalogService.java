@@ -102,6 +102,65 @@ public class BillerCatalogService {
                 billerCode.toUpperCase(Locale.ROOT));
     }
 
+    public BillerService addService(String billerCode, String code,
+                                    String name, String requiredFields,
+                                    String performedBy) {
+        if (billerCode == null || billerCode.isBlank()
+                || code == null || code.isBlank()
+                || name == null || name.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Biller code, service code, and name are required");
+        }
+        Long billerId = jdbcTemplate.queryForObject(
+                "SELECT id FROM billers WHERE code = ? AND status = 'ACTIVE'",
+                Long.class,
+                billerCode.trim().toUpperCase(Locale.ROOT));
+        if (billerId == null) {
+            throw new IllegalArgumentException("Active biller not found");
+        }
+        BillerService service = jdbcTemplate.queryForObject(
+                "INSERT INTO biller_services "
+                        + "(biller_id, code, name, required_fields) "
+                        + "VALUES (?, ?, ?, ?) "
+                        + "RETURNING id, biller_id, code, name, "
+                        + "required_fields, status, created_at",
+                (rs, rowNum) -> mapService(rs),
+                billerId, code.trim().toUpperCase(Locale.ROOT),
+                name, requiredFields);
+        audit("ADD_SERVICE", String.valueOf(service.getId()),
+                "Added service " + service.getCode()
+                        + " to biller " + billerCode,
+                performedBy);
+        return service;
+    }
+
+    public BillerService updateService(Long serviceId, String name,
+                                       String requiredFields, String status,
+                                       String performedBy) {
+        if (serviceId == null || name == null || name.isBlank()
+                || status == null
+                || !("ACTIVE".equalsIgnoreCase(status)
+                        || "DISABLED".equalsIgnoreCase(status))) {
+            throw new IllegalArgumentException(
+                    "Service ID, name, and a valid status are required");
+        }
+        int updated = jdbcTemplate.update(
+                "UPDATE biller_services SET name = ?, required_fields = ?, "
+                        + "status = ? WHERE id = ?",
+                name, requiredFields, status.toUpperCase(Locale.ROOT),
+                serviceId);
+        if (updated == 0) {
+            throw new IllegalArgumentException("Biller service not found");
+        }
+        audit("UPDATE_SERVICE", String.valueOf(serviceId),
+                "Updated biller service " + serviceId,
+                performedBy);
+        return jdbcTemplate.queryForObject(
+                "SELECT * FROM biller_services WHERE id = ?",
+                (rs, rowNum) -> mapService(rs),
+                serviceId);
+    }
+
     private BillerService mapService(java.sql.ResultSet rs)
             throws java.sql.SQLException {
         BillerService service = new BillerService();

@@ -530,4 +530,84 @@ class WalletServiceTest {
         assertEquals(1, releaseLogs);
         assertEquals(1, commitLogs);
     }
+
+    @Test
+    void shouldNotTopUpTwiceWithSameReference() {
+
+        Wallet wallet = walletService.createWallet(
+                System.nanoTime(), "BASIC"
+        );
+
+        Long walletId = wallet.getId();
+
+        walletService.topUp(
+                walletId,
+                new BigDecimal("1000.00"),
+                "DUPLICATE-TOPUP-001",
+                "First top up",
+                "SYSTEM"
+        );
+
+        walletService.topUp(
+                walletId,
+                new BigDecimal("1000.00"),
+                "DUPLICATE-TOPUP-001",
+                "Repeated top up",
+                "SYSTEM"
+        );
+
+        assertEquals(
+                new BigDecimal("1000.00"),
+                walletService.getAvailableBalance(walletId)
+        );
+
+        Integer ledgerCount = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM ledger_entries
+                WHERE wallet_id = ?
+                  AND entry_type = 'TOP_UP'
+                  AND reference_id = ?
+                """,
+                Integer.class,
+                walletId,
+                "DUPLICATE-TOPUP-001"
+        );
+
+        assertEquals(1, ledgerCount);
+    }
+
+    @Test
+    void shouldRejectSameTopUpReferenceWithDifferentAmount() {
+
+        Wallet wallet = walletService.createWallet(
+                System.nanoTime(), "BASIC"
+        );
+
+        Long walletId = wallet.getId();
+
+        walletService.topUp(
+                walletId,
+                new BigDecimal("1000.00"),
+                "DUPLICATE-TOPUP-002",
+                "First top up",
+                "SYSTEM"
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> walletService.topUp(
+                        walletId,
+                        new BigDecimal("1500.00"),
+                        "DUPLICATE-TOPUP-002",
+                        "Different amount",
+                        "SYSTEM"
+                )
+        );
+
+        assertEquals(
+                new BigDecimal("1000.00"),
+                walletService.getAvailableBalance(walletId)
+        );
+    }
 }
