@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class NotificationService {
 
+    private static final int MAX_DELIVERY_ATTEMPTS = 3;
+
     private final JdbcTemplate jdbcTemplate;
     private final List<NotificationProvider> providers;
 
@@ -40,7 +42,8 @@ public class NotificationService {
                 .filter(item -> item.channel().equals(channel))
                 .findFirst()
                 .orElse(null);
-        for (int attempt = 1; attempt <= 3; attempt++) {
+        for (int attempt = 1;
+             attempt <= MAX_DELIVERY_ATTEMPTS; attempt++) {
             boolean sent = false;
             try {
                 sent = provider != null
@@ -48,23 +51,37 @@ public class NotificationService {
             } catch (RuntimeException ex) {
                 sent = false;
             }
-            jdbcTemplate.update(
-                    "UPDATE notifications SET attempts = ?, status = ?, "
-                            + "updated_at = CURRENT_TIMESTAMP "
-                            + "WHERE payment_reference = ? "
-                            + "AND recipient = ? AND channel = ? "
-                            + "AND status IN ('PENDING', 'RETRYING')",
-                    attempt, sent ? "SENT" : "RETRYING",
-                    paymentReference, recipient, channel);
+            updateAttemptStatus(
+                    paymentReference, recipient, channel,
+                    attempt, sent ? "SENT" : "RETRYING");
             if (sent) {
                 return;
             }
         }
+
+        markUndelivered(paymentReference, recipient, channel);
+    }
+
+    private void updateAttemptStatus(String paymentReference,
+                                    String recipient, String channel,
+                                    int attempt, String status) {
+        jdbcTemplate.update(
+                "UPDATE notifications SET attempts = ?, status = ?, "
+                        + "updated_at = CURRENT_TIMESTAMP "
+                        + "WHERE payment_reference = ? "
+                        + "AND recipient = ? AND channel = ? "
+                        + "AND status IN ('PENDING', 'RETRYING')",
+                attempt, status, paymentReference, recipient, channel);
+    }
+
+    private void markUndelivered(String paymentReference,
+                                 String recipient, String channel) {
         jdbcTemplate.update(
                 "UPDATE notifications SET status = 'UNDELIVERED', "
-                        + "attempts = 3, updated_at = CURRENT_TIMESTAMP "
+                        + "attempts = ?, updated_at = CURRENT_TIMESTAMP "
                         + "WHERE payment_reference = ? "
                         + "AND recipient = ? AND channel = ?",
+                MAX_DELIVERY_ATTEMPTS,
                 paymentReference, recipient, channel);
     }
 
