@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -25,7 +26,7 @@ public class FeeCalculator {
             throw new IllegalArgumentException("Amount is invalid");
         }
 
-        String code = billerCode.trim().toUpperCase();
+        String code = billerCode.trim().toUpperCase(Locale.ROOT);
         try {
             return jdbcTemplate.queryForObject(
                     "SELECT * FROM fee_configurations WHERE biller_code = ?",
@@ -89,7 +90,8 @@ public class FeeCalculator {
                     amount.compareTo(new BigDecimal("200")) <= 0
                             ? new BigDecimal("2.00")
                             : new BigDecimal("4.00");
-            default -> BigDecimal.ZERO;
+            default -> throw new IllegalArgumentException(
+                    "Unsupported biller: " + code);
         };
     }
 
@@ -99,7 +101,7 @@ public class FeeCalculator {
         if (billerCode == null || billerCode.isBlank()) {
             throw new IllegalArgumentException("Biller code is required");
         }
-        String code = billerCode.trim().toUpperCase();
+        String code = billerCode.trim().toUpperCase(Locale.ROOT);
         int updated = jdbcTemplate.update(
                 "UPDATE fee_configurations SET fixed_amount = ?, "
                         + "percentage = ?, minimum_amount = ?, "
@@ -120,7 +122,7 @@ public class FeeCalculator {
             throw new IllegalArgumentException(
                     "Promotion start and end are invalid");
         }
-        String code = billerCode.trim().toUpperCase();
+        String code = billerCode.trim().toUpperCase(Locale.ROOT);
         int updated = jdbcTemplate.update(
                 "UPDATE fee_configurations "
                         + "SET promotion_start = ?, promotion_end = ?, "

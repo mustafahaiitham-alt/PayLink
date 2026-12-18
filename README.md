@@ -1,97 +1,65 @@
 # PayLink
 
-PayLink is a bill-payment and digital wallet backend project developed as part of the Software Design course.
+PayLink is a Spring Boot bill-payment and digital-wallet backend. The local
+stack uses PostgreSQL, Flyway migrations, and Docker Compose.
 
-## Phase 1 – DevOps Foundation
+## Run locally
 
-This phase establishes the basic development and deployment environment.
+Requirements: Docker Desktop with Compose and Git.
 
-### Technologies
-- Java 25
-- Maven
-- Docker
-- Docker Compose
-- PostgreSQL 17
-- GitHub Actions
-- Checkstyle
-- JUnit 5
-
-### Project Structure
-
-```text
-PayLink/
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── docs/
-├── src/
-│   ├── main/
-│   │   └── java/
-│   │       └── com/paylink/
-│   │           └── PayLinkApplication.java
-│   └── test/
-│       └── java/
-│           └── com/paylink/
-│               └── PayLinkApplicationTest.java
-├── Dockerfile
-├── docker-compose.yml
-├── checkstyle.xml
-├── pom.xml
-└── README.md
-```
-
-### Requirements
-- Docker Desktop
-- Git
-
-### Run the Application
-
-Clone the repository:
-
-```bash
-git clone https://github.com/mustafahaiitham-alt/PayLink.git
-cd PayLink
-```
-
-Start the application and database:
-
-```bash
+```powershell
+Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Open the application:
+Open `http://localhost:8080/` for the application greeting and
+`http://localhost:8080/health` for the app/database health check. The
+development credentials in `.env.example` are local-only; do not use them
+outside a developer machine.
 
-http://localhost:8080
+Stop the stack with:
 
-Expected response:
-
-```text
-PayLink Application is running!
-```
-
-### Stop the Application
-
-```bash
+```powershell
 docker compose down
 ```
 
-### Run Tests
+The PostgreSQL volume is retained. To remove local database data explicitly:
 
-```bash
-mvn clean test
+```powershell
+docker compose down --volumes
 ```
 
-### Run Code Style Check
+## Build and verification
 
-```bash
+```powershell
+mvn clean verify
 mvn checkstyle:check
 ```
 
-### Continuous Integration
+`mvn verify` runs tests and enforces a 70% line-coverage gate over the
+payment lifecycle, fee calculator, and payment state machine. Coverage
+reports are written to `target/site/jacoco/`.
 
-GitHub Actions automatically runs the following checks on every push and on pull requests targeting the main branch:
+## API and architecture
 
-1. Build the project.
-2. Check code style using Checkstyle.
-3. Run automated tests using JUnit 5.
+- [API Reference](docs/api-endpoints.md)
+- [Architecture Overview](docs/architecture-overview.md)
+- [Design Patterns](docs/design-patterns.md)
+- [Deployment and Analysis](docs/deployment-and-analysis.md)
+- [Test Report](docs/test-report.md)
 
+The current external biller and SMS/email integrations are deterministic
+mocks. RabbitMQ is included in Compose but the application currently stores
+events in PostgreSQL rather than publishing/consuming broker messages.
+Authentication and authorization are not yet implemented.
+
+## Load test
+
+The k6 script is configured for 100 payment requests per second for one
+minute. Run it against a deployed test stack with a funded test wallet:
+
+```powershell
+k6 run -e PAYLINK_LOAD_WALLET_ID=123 docs/load-test.js
+```
+
+This is a test configuration, not a reported performance result.

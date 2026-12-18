@@ -135,7 +135,8 @@ public class PaymentService {
                     amount.compareTo(new BigDecimal("200")) <= 0
                             ? new BigDecimal("2.00")
                             : new BigDecimal("4.00");
-            default -> BigDecimal.ZERO;
+            default -> throw new IllegalArgumentException(
+                    "Unsupported biller: " + code);
         };
     }
 
