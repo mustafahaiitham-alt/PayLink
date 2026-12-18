@@ -159,8 +159,10 @@ public class PaymentService {
 
         String normalized = outcome == null ? "UNKNOWN"
                 : outcome.trim().toUpperCase(Locale.ROOT);
-        if (normalized.equals("SUCCESS") || normalized.equals("COMPLETED")
-                || normalized.equals("ACCEPTED")) {
+        if (normalized.equals("ACCEPTED")) {
+            return repository.findByReference(reference).orElse(payment);
+        }
+        if (normalized.equals("SUCCESS") || normalized.equals("COMPLETED")) {
             transitionStatus(payment, PaymentStatus.COMPLETED,
                     "Biller confirmed payment", performedBy);
             walletService.commitFunds(

@@ -12,10 +12,18 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Open `http://localhost:8080/` for the application greeting and
+Open `http://localhost:8080/` for the PayLink wallet and bill-payment demo and
 `http://localhost:8080/health` for the app/database health check. The
 development credentials in `.env.example` are local-only; do not use them
 outside a developer machine.
+
+The demo lets you register a customer name or choose an existing demo
+customer. Each customer has a separate wallet, available and held balances,
+and ledger history. Demo accounts have no password and are not suitable for
+real authentication or deployment.
+
+The bill-payment form uses mock billers and demonstrates automatic refunds
+when a biller rejects a payment.
 
 Stop the stack with:
 
@@ -48,10 +56,14 @@ reports are written to `target/site/jacoco/`.
 - [Deployment and Analysis](docs/deployment-and-analysis.md)
 - [Test Report](docs/test-report.md)
 
-The current external biller and SMS/email integrations are deterministic
-mocks. RabbitMQ is included in Compose but the application currently stores
-events in PostgreSQL rather than publishing/consuming broker messages.
-Authentication and authorization are not yet implemented.
+ElectroCo, AquaCo, TopUpNet, SMS, email, and push integrations are local
+mocks. The Compose profile enables a transactional outbox publisher and
+RabbitMQ consumers for notifications and reconciliation. ElectroCo's local
+v2 adapter signs requests and maps amounts to piasters; configure
+`ELECTROCO_V2_SIGNING_SECRET` for a non-demo deployment.
+Customer wallet and payment endpoints require the selected demo-customer
+session and check wallet ownership. The customer picker has no credentials;
+production authentication and role-based authorization are not implemented.
 
 ## Load test
 

@@ -10,6 +10,12 @@ services:
       DB_URL: ${DB_URL:-jdbc:postgresql://db:5432/paylink}
       DB_USERNAME: ${DB_USERNAME:-paylink}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      PAYLINK_EVENT_BUS_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-paylink}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-paylink}
+      ELECTROCO_V2_SIGNING_SECRET: ${ELECTROCO_V2_SIGNING_SECRET:-paylink-local-electroco-v2-secret}
     depends_on:
       db:
         condition: service_healthy

@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <title>PayLink | Wallet & bills</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #102a43;
+      --muted: #627d98;
+      --line: #d9e2ec;
+      --paper: #ffffff;
+      --wash: #f0f4f8;
+      --blue: #1769aa;
+      --teal: #087f8c;
+      --green: #237a57;
+      --red: #b42318;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+        sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--wash); color: var(--ink); }
+    header {
+      background: var(--ink); color: white; padding: 18px max(24px, calc((100% - 1120px) / 2));
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 750; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 12px; display: grid;
+      place-items: center; background: #38b2ac; color: #102a43; font-weight: 900;
+    }
+    header span { color: #bcccdc; font-size: 13px; }
+    main { max-width: 1120px; margin: 32px auto; padding: 0 20px 48px; }
+    .intro { margin-bottom: 24px; }
+    .intro h1 { font-size: clamp(28px, 5vw, 42px); margin: 0 0 8px; letter-spacing: -1px; }
+    .intro p { color: var(--muted); margin: 0; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; }
+    .stack { display: grid; gap: 20px; align-content: start; }
+    .card {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 16px;
+      padding: 22px; box-shadow: 0 5px 18px rgba(16, 42, 67, .04);
+    }
+    .card h2 { font-size: 18px; margin: 0 0 18px; }
+    .balance-card { background: linear-gradient(135deg, #102a43, #1769aa); color: white; }
+    .balance-card .label { color: #d9eafd; font-size: 13px; }
+    .balance { font-size: 34px; font-weight: 750; margin: 8px 0 14px; }
+    .balance-row { display: flex; justify-content: space-between; gap: 12px; color: #d9eafd; font-size: 13px; }
+    form { display: grid; gap: 13px; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { color: #334e68; font-size: 13px; font-weight: 650; display: grid; gap: 6px; }
+    input, select {
+      width: 100%; padding: 11px 12px; border: 1px solid #bcccdc; border-radius: 9px;
+      background: white; color: var(--ink); font: inherit; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #d9eafd; }
+    button {
+      border: 0; border-radius: 9px; background: var(--blue); color: white;
+      font: inherit; font-weight: 700; padding: 11px 15px; cursor: pointer;
+    }
+    button:hover { filter: brightness(.94); }
+    button.secondary { background: #e6f4f1; color: #075e54; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .inline { display: flex; gap: 9px; align-items: end; }
+    .inline label { flex: 1; }
+    .quote {
+      background: #f0f7ff; border: 1px solid #c6def5; border-radius: 10px;
+      padding: 13px; color: #334e68; font-size: 14px; display: grid; gap: 6px;
+    }
+    .quote div { display: flex; justify-content: space-between; gap: 12px; }
+    .quote strong { color: var(--ink); }
+    .notice { min-height: 22px; color: var(--muted); font-size: 14px; margin-top: 12px; }
+    .notice.error { color: var(--red); }
+    .notice.success { color: var(--green); }
+    .transactions { display: grid; gap: 8px; }
+    .transaction {
+      padding: 10px 0; border-bottom: 1px solid var(--line);
+      display: flex; justify-content: space-between; gap: 12px; font-size: 13px;
+    }
+    .transaction:last-child { border-bottom: 0; }
+    .transaction small { display: block; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
+    .amount { font-weight: 750; white-space: nowrap; }
+    .empty { color: var(--muted); font-size: 14px; }
+    .account-note { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+    .account-summary { margin: 0; line-height: 1.7; }
+    [hidden] { display: none !important; }
+    .tag {
+      display: inline-block; border-radius: 99px; padding: 5px 9px;
+      background: #e6f4f1; color: #075e54; font-size: 12px; font-weight: 700;
+    }
+    footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px; }
+    @media (max-width: 800px) {
+      .layout { grid-template-columns: 1fr; }
+      .stack:last-child { grid-row: 1; }
+      header { padding-left: 20px; padding-right: 20px; }
+    }
+    @media (max-width: 520px) {
+      .fields { grid-template-columns: 1fr; }
+      .inline { align-items: stretch; flex-direction: column; }
+      .card { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><div class="brand-mark">P</div> PayLink</div>
+    <span>Wallet payments · Local demo</span>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>Pay bills, simply.</h1>
+      <p>Register a demo customer or choose an account to see its wallet.</p>
+    </section>
+    <section class="card">
+      <h2>Customer account <span class="tag">Demo</span></h2>
+      <p class="account-note">Demo accounts have no password and are for local testing only.</p>
+      <div class="fields">
+        <label>Choose a customer
+          <select id="customer-select">
+            <option value="">Loading demo accounts...</option>
+          </select>
+        </label>
+        <div class="inline">
+          <button type="button" id="customer-login">Open account</button>
+          <button type="button" id="customer-logout" class="secondary" hidden>
+            Sign out
+          </button>
+        </div>
+      </div>
+      <form id="customer-register" style="margin-top: 14px">
+        <div class="inline">
+          <label>Register a new customer
+            <input id="customer-name" type="text" maxlength="100"
+                   placeholder="Customer name" required>
+          </label>
+          <button type="submit" class="secondary">Register and open</button>
+        </div>
+      </form>
+      <div id="customer-notice" class="notice" role="status"></div>
+      <p id="active-customer" class="account-summary" hidden></p>
+    </section>
+    <div id="wallet-workspace" class="layout" hidden>
+      <div class="stack">
+        <section class="card">
+          <h2>Your wallet</h2>
+          <p id="wallet-summary" class="account-summary"></p>
+          <button type="button" id="refresh-wallet">Refresh wallet</button>
+          <div id="wallet-notice" class="notice" role="status"></div>
+        </section>
+
+        <section class="card">
+          <h2>Add money</h2>
+          <form id="topup-form">
+            <div class="fields">
+              <label>Amount (EGP)
+                <input id="topup-amount" type="number" min="0.01" step="0.01" value="500" required>
+              </label>
+              <label>Reference
+                <input id="topup-reference" type="text" required>
+              </label>
+            </div>
+            <button type="submit">Top up wallet</button>
+          </form>
+          <div id="topup-notice" class="notice" role="status"></div>
+        </section>
+
+        <section class="card">
+          <h2>Pay a bill · Mock Biller</h2>
+          <form id="bill-form">
+            <div class="fields">
+              <label>Biller
+                <select id="biller-code" required></select>
+              </label>
+              <label>Meter / phone reference
+                <input id="bill-reference" type="text" placeholder="e.g. METER-1001" required>
+              </label>
+            </div>
+            <div class="fields">
+              <label>Bill amount (EGP)
+                <input id="bill-amount" type="number" min="5" max="10000" step="0.01" value="100" required>
+              </label>
+              <label>Mock biller response
+                <select id="demo-outcome">
+                  <option value="success">Success</option>
+                  <option value="failed">Biller rejects → automatic refund</option>
+                  <option value="unknown">Timeout / unknown</option>
+                </select>
+              </label>
+            </div>
+            <p class="account-note">
+              A rejected bill releases the full held total back to the available
+              balance. An unknown result stays held for reconciliation.
+            </p>
+            <div class="inline">
+              <button type="button" id="inquire" class="secondary">Check bill & fees</button>
+              <button type="submit">Pay bill</button>
+            </div>
+            <div id="quote" class="quote" hidden></div>
+          </form>
+          <div id="payment-notice" class="notice" role="status"></div>
+          <button type="button" id="callback" class="secondary" hidden>
+            Deliver TopUpNet callback
+          </button>
+        </section>
+        <section class="card" aria-labelledby="refund-heading">
+          <h2 id="refund-heading">Refund failed payment</h2>
+          <p class="account-note">
+            Choose “Biller rejects → automatic refund” above to run the refund
+            demo. The refund is recorded in the wallet ledger as a release.
+          </p>
+          <div id="refund-result" class="notice" role="status"
+               aria-live="polite">
+            No refund processed yet.
+          </div>
+        </section>
+      </div>
+
+      <aside class="stack">
+        <section class="card balance-card">
+          <div class="label">Available balance</div>
+          <div id="available" class="balance">EGP 0.00</div>
+          <div class="balance-row">
+            <span>Held</span><strong id="held">EGP 0.00</strong>
+          </div>
+        </section>
+        <section class="card">
+          <h2>Recent activity <span class="tag">Ledger</span></h2>
+          <div id="transactions" class="transactions">
+            <div class="empty">Load a wallet to see transactions.</div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <footer>PayLink demo environment · Payments and billers are simulated.</footer>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let lastTopUpNetPayment = null;
+    let quote = null;
+    let activeCustomer = null;
+
+    function notice(id, message, kind) {
+      const target = $(id);
+      target.textContent = message;
+      target.className = `notice${kind ? ` ${kind}` : ''}`;
+    }
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(options.headers || {})
+        }
+      });
+      const text = await response.text();
+      let result;
+      try { result = text ? JSON.parse(text) : null; }
+      catch { result = text; }
+      if (!response.ok) {
+        const message = result && (result.message || result.detail)
+          ? result.message || result.detail
+          : text;
+        const error = new Error(message || `Request failed (${response.status})`);
+        error.status = response.status;
+        throw error;
+      }
+      return result;
+    }
+
+    function walletId() {
+      if (!activeCustomer || !Number.isSafeInteger(activeCustomer.walletId)) {
+        throw new Error('Open a demo customer account first.');
+      }
+      return activeCustomer.walletId;
+    }
+
+    function showCustomer(customer) {
+      activeCustomer = customer;
+      lastTopUpNetPayment = null;
+      quote = null;
+      $('wallet-workspace').hidden = !customer;
+      $('customer-logout').hidden = !customer;
+      $('active-customer').hidden = !customer;
+      $('callback').hidden = true;
+      $('quote').hidden = true;
+      $('refund-result').textContent = 'No refund processed yet.';
+      $('refund-result').className = 'notice';
+      if (customer) {
+        $('active-customer').textContent =
+          `Signed in to ${customer.displayName} · Customer ${customer.id}`;
+        $('wallet-summary').textContent =
+            `${customer.accountType} account · Balance and activity for ` +
+            `${customer.displayName}`;
+      } else {
+        $('available').textContent = 'EGP 0.00';
+        $('held').textContent = 'EGP 0.00';
+        $('transactions').replaceChildren();
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'Open a customer account to see its transactions.';
+        $('transactions').append(empty);
+      }
+    }
+
+    async function refreshWallet() {
+      const id = walletId();
+      const [balance, entries] = await Promise.all([
+        api(`/api/wallets/${id}/balance`),
+        api(`/api/wallets/${id}/transactions`)
+      ]);
+      $('available').textContent = `EGP ${Number(balance.available).toFixed(2)}`;
+      $('held').textContent = `EGP ${Number(balance.held).toFixed(2)}`;
+      const list = $('transactions');
+      list.replaceChildren();
+      if (!entries.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'No transactions yet.';
+        list.append(empty);
+        return;
+      }
+      entries.forEach((entry) => {
+        const row = document.createElement('div');
+        row.className = 'transaction';
+        const description = document.createElement('div');
+        description.textContent = entry.description || entry.entryType;
+        const detail = document.createElement('small');
+        detail.textContent = `${entry.entryType} · ${entry.referenceId || 'No reference'}`;
+        description.append(detail);
+        const amount = document.createElement('div');
+        amount.className = 'amount';
+        amount.textContent = `EGP ${Number(entry.amount).toFixed(2)}`;
+        row.append(description, amount);
+        list.append(row);
+      });
+    }
+
+    function showPaymentOutcome(payment) {
+      const target = $('refund-result');
+      target.className = 'notice';
+      if (payment.status === 'REFUNDED') {
+        target.textContent =
+          `Refund complete: EGP ${Number(payment.totalAmount).toFixed(2)} ` +
+          `returned for ${payment.reference}.`;
+        target.classList.add('success');
+      } else if (payment.status === 'COMPLETED') {
+        target.textContent =
+          `Payment ${payment.reference} completed; no refund was needed.`;
+      } else if (payment.status === 'UNKNOWN'
+          || payment.status === 'SENT_TO_BILLER'
+          || payment.status === 'FUNDS_HELD') {
+        target.textContent =
+          `Payment ${payment.reference} is awaiting confirmation; ` +
+          'funds remain held until the result is known.';
+      } else {
+        target.textContent = `Payment ${payment.reference}: ${payment.status}.`;
+      }
+    }
+
+    $('refresh-wallet').addEventListener('click', async () => {
+      try {
+        await refreshWallet();
+        notice('wallet-notice', 'Wallet balances and ledger loaded.', 'success');
+      } catch (error) {
+        notice('wallet-notice', error.message, 'error');
+      }
+    });
+
+    async function loadDemoCustomers(selectedId) {
+      const customers = await api('/api/customers/demo');
+      const select = $('customer-select');
+      select.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Select a demo customer';
+      select.append(placeholder);
+      customers.forEach((customer) => {
+        const option = document.createElement('option');
+        option.value = customer.id;
+        option.textContent = `${customer.displayName} · #${customer.id}`;
+        select.append(option);
+      });
+      if (selectedId) select.value = String(selectedId);
+    }
+
+    async function openDemoAccount(customerId) {
+      const customer = await api('/api/customers/demo-session', {
+        method: 'POST',
+        body: JSON.stringify({ customerId: Number(customerId) })
+      });
+      showCustomer(customer);
+      await refreshWallet();
+      notice('customer-notice', `Welcome, ${customer.displayName}.`, 'success');
+    }
+
+    $('customer-login').addEventListener('click', async () => {
+      try {
+        const customerId = $('customer-select').value;
+        if (!customerId) throw new Error('Select a demo customer account.');
+        await openDemoAccount(customerId);
+      } catch (error) {
+        notice('customer-notice', error.message, 'error');
+      }
+    });
+
+    $('customer-register').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        const customer = await api('/api/customers/register', {
+          method: 'POST',
+          body: JSON.stringify({ displayName: $('customer-name').value.trim() })
+        });
+        $('customer-name').value = '';
+        await loadDemoCustomers(customer.id);
+        showCustomer(customer);
+        await refreshWallet();
+        notice('customer-notice',
+          `Account created for ${customer.displayName}.`, 'success');
+      } catch (error) {
+        notice('customer-notice', error.message, 'error');
+      }
+    });
+
+    $('customer-logout').addEventListener('click', async () => {
+      try {
+        await api('/api/customers/demo-session', { method: 'DELETE' });
+        showCustomer(null);
+        notice('customer-notice', 'Signed out of the demo account.', 'success');
+      } catch (error) {
+        notice('customer-notice', error.message, 'error');
+      }
+    });
+
+    $('topup-reference').value = `DEMO-${Date.now()}`;
+    $('topup-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        await api(`/api/wallets/${walletId()}/topups`, {
+          method: 'POST',
+          body: JSON.stringify({
+            amount: $('topup-amount').value,
+            referenceId: $('topup-reference').value,
+            description: 'PayLink demo wallet top up',
+            performedBy: `CUSTOMER:${activeCustomer.id}`
+          })
+        });
+        $('topup-reference').value = `DEMO-${Date.now()}`;
+        await refreshWallet();
+        notice('topup-notice', 'Top up recorded once in the wallet ledger.', 'success');
+      } catch (error) {
+        notice('topup-notice', error.message, 'error');
+      }
+    });
+
+    async function loadBillers() {
+      const billers = await api('/api/billers');
+      const select = $('biller-code');
+      select.replaceChildren();
+      billers.filter((biller) => biller.status === 'ACTIVE').forEach((biller) => {
+        const option = document.createElement('option');
+        option.value = biller.code;
+        option.textContent = biller.name;
+        select.append(option);
+      });
+    }
+
+    function invalidateQuote() {
+      if (!quote) return;
+      quote = null;
+      $('quote').hidden = true;
+      notice('payment-notice', 'Bill details changed. Check the bill again.');
+    }
+
+    ['bill-reference', 'bill-amount', 'biller-code'].forEach((id) => {
+      $(id).addEventListener('input', invalidateQuote);
+      $(id).addEventListener('change', invalidateQuote);
+    });
+
+    $('inquire').addEventListener('click', async () => {
+      try {
+        const code = $('biller-code').value;
+        const reference = $('bill-reference').value.trim();
+        if (!reference) throw new Error('Enter the bill reference.');
+        quote = await api(`/api/billers/${encodeURIComponent(code)}/inquire`, {
+          method: 'POST',
+          body: JSON.stringify({
+            billReference: reference,
+            meterId: reference,
+            meterNumber: reference,
+            phoneNumber: reference,
+            amount: $('bill-amount').value
+          })
+        });
+        $('bill-amount').value = Number(quote.amount).toFixed(2);
+        const panel = $('quote');
+        panel.replaceChildren();
+        [
+          ['Bill amount', quote.amount],
+          ['Service fee', quote.fee],
+          ['Total to hold', quote.totalAmount]
+        ].forEach(([label, amount]) => {
+          const line = document.createElement('div');
+          const name = document.createElement('span');
+          name.textContent = label;
+          const value = document.createElement('strong');
+          value.textContent = `EGP ${Number(amount).toFixed(2)}`;
+          line.append(name, value);
+          panel.append(line);
+        });
+        panel.hidden = false;
+        notice('payment-notice', 'Bill inquiry complete. Review the total before paying.', 'success');
+      } catch (error) {
+        notice('payment-notice', error.message, 'error');
+      }
+    });
+
+    $('bill-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      $('callback').hidden = true;
+      lastTopUpNetPayment = null;
+      $('refund-result').textContent = 'Waiting for the biller response.';
+      $('refund-result').className = 'notice';
+      try {
+        const code = $('biller-code').value;
+        const reference = $('bill-reference').value.trim();
+        if (!quote || quote.meterId && quote.meterId !== reference) {
+          throw new Error('Check the bill before submitting payment.');
+        }
+        const payment = await api('/api/payments', {
+          method: 'POST',
+          body: JSON.stringify({
+            walletId: walletId(),
+            idempotencyKey: `WEB-${crypto.randomUUID()}`,
+            billerCode: code,
+            billReference: reference,
+            amount: $('bill-amount').value
+          })
+        });
+        let result;
+        if (code !== 'TOPUPNET' && $('demo-outcome').value === 'failed') {
+          result = await api(`/api/payments/${encodeURIComponent(payment.reference)}/process`, {
+            method: 'POST',
+            body: JSON.stringify({ outcome: 'FAILED' })
+          });
+        } else if (code !== 'TOPUPNET'
+            && $('demo-outcome').value === 'unknown') {
+          result = await api(`/api/payments/${encodeURIComponent(payment.reference)}/process`, {
+            method: 'POST',
+            body: JSON.stringify({ outcome: 'UNKNOWN' })
+          });
+        } else {
+          result = await api(`/api/payments/${encodeURIComponent(payment.reference)}/submit`, {
+            method: 'POST'
+          });
+        }
+        if (code === 'TOPUPNET' && result.status === 'SENT_TO_BILLER') {
+          lastTopUpNetPayment = payment.reference;
+          $('callback').hidden = false;
+        }
+        showPaymentOutcome(result);
+        await refreshWallet();
+        notice('payment-notice',
+          `Payment ${payment.reference}: ${result.status}. ` +
+          (result.status === 'REFUNDED' ? 'Held funds were returned.' : ''),
+          result.status === 'REFUNDED' || result.status === 'COMPLETED' ? 'success' : '');
+      } catch (error) {
+        notice('payment-notice', error.message, 'error');
+      }
+    });
+
+    $('callback').addEventListener('click', async () => {
+      if (!lastTopUpNetPayment) return;
+      try {
+        const outcome = $('demo-outcome').value === 'failed'
+          ? 'FAILED'
+          : $('demo-outcome').value === 'unknown' ? 'UNKNOWN' : 'SUCCESS';
+        const result = await api('/api/callbacks/topupnet', {
+          method: 'POST',
+          body: JSON.stringify({
+            paymentReference: lastTopUpNetPayment,
+            outcome
+          })
+        });
+        await refreshWallet();
+        showPaymentOutcome(result);
+        notice('payment-notice', `TopUpNet callback applied: ${result.status}.`, 'success');
+        $('callback').hidden = true;
+      } catch (error) {
+        notice('payment-notice', error.message, 'error');
+      }
+    });
+
+    async function initialize() {
+      await Promise.all([loadBillers(), loadDemoCustomers()]);
+      try {
+        const customer = await api('/api/customers/demo-session');
+        showCustomer(customer);
+        await refreshWallet();
+      } catch (error) {
+        showCustomer(null);
+        if (error.status !== 401) {
+          notice('customer-notice', error.message, 'error');
+        }
+      }
+    }
+
+    initialize().catch((error) => {
+      notice('customer-notice', error.message, 'error');
+    });
+  </script>
+</body>
+</html>

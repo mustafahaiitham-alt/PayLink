@@ -1,6 +1,7 @@
 package com.paylink.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
@@ -21,8 +22,24 @@ class BillerAdapterTest {
         BillerAdapter adapter = factory.getAdapter("electroco");
 
         assertEquals("ELECTROCO", adapter.supports());
-        assertEquals("REST_V2",
+        assertEquals("REST_JSON_V2",
                 adapter.inquire("REF-1", Map.of()).get("protocol"));
+    }
+
+    @Test
+    void shouldSignElectroCoV2RequestsInPiasters() {
+        ElectroCoAdapter adapter = new ElectroCoAdapter();
+
+        Map<String, Object> inquiry = adapter.inquire(
+                "METER-1", Map.of("amount", "123.45"));
+        Map<String, Object> payment = adapter.pay(
+                "METER-1", new BigDecimal("123.45"), Map.of());
+
+        assertEquals(2, inquiry.get("apiVersion"));
+        assertEquals(12345L, inquiry.get("dueAmountPiasters"));
+        assertEquals(12345L, payment.get("amountPiasters"));
+        assertTrue(inquiry.get("signature").toString().matches("[0-9a-f]{64}"));
+        assertTrue(payment.get("signature").toString().matches("[0-9a-f]{64}"));
     }
 
     @Test

@@ -1,12 +1,13 @@
 package com.paylink.controller;
 
 import java.util.Map;
+import org.springframework.stereotype.Controller;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ResponseBody;
 
-@RestController
+@Controller
 public class HomeController {
 
     private final JdbcTemplate jdbcTemplate;
@@ -17,10 +18,11 @@ public class HomeController {
 
     @GetMapping("/")
     public String home() {
-        return "PayLink Application is running!";
+        return "forward:/index.html";
     }
 
     @GetMapping("/health")
+    @ResponseBody
     public ResponseEntity<Map<String, String>> health() {
         jdbcTemplate.queryForObject("SELECT 1", Integer.class);
         return ResponseEntity.ok(Map.of("status", "UP"));

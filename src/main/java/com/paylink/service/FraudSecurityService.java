@@ -10,9 +10,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class FraudSecurityService {
 
     private final JdbcTemplate jdbcTemplate;
+    private final AccountBlockRecorder blockRecorder;
 
-    public FraudSecurityService(JdbcTemplate jdbcTemplate) {
+    public FraudSecurityService(JdbcTemplate jdbcTemplate,
+                                AccountBlockRecorder blockRecorder) {
         this.jdbcTemplate = jdbcTemplate;
+        this.blockRecorder = blockRecorder;
     }
 
     @Transactional
@@ -42,15 +45,10 @@ public class FraudSecurityService {
                 Integer.class, walletId);
 
         if (recentCount != null && recentCount > 5) {
-            jdbcTemplate.update(
-                    "INSERT INTO blocked_accounts "
-                            + "(wallet_id, blocked_until, reason) "
-                            + "VALUES (?, CURRENT_TIMESTAMP + INTERVAL '10 minutes', ?) "
-                            + "ON CONFLICT (wallet_id) DO UPDATE "
-                            + "SET blocked_until = CURRENT_TIMESTAMP + INTERVAL '10 minutes', "
-                            + "reason = EXCLUDED.reason",
+            blockRecorder.block(
                     walletId,
-                    "More than 5 payment requests in 60 seconds");
+                    "More than 5 payment requests in 60 seconds",
+                    "FRAUD_CHECK");
             throw new IllegalStateException(
                     "Wallet blocked for excessive payment activity");
         }
@@ -70,15 +68,22 @@ public class FraudSecurityService {
     }
 
     public void unblock(Long walletId, String performedBy) {
-        jdbcTemplate.update(
-                "DELETE FROM blocked_accounts WHERE wallet_id = ?",
-                walletId);
-        jdbcTemplate.update(
-                "INSERT INTO administrative_audit_logs "
-                        + "(action, entity_type, entity_id, details, performed_by) "
-                        + "VALUES (?, ?, ?, ?, ?)",
-                "UNBLOCK_ACCOUNT", "WALLET", String.valueOf(walletId),
-                "Account unblocked", performedBy);
+        blockRecorder.unblock(walletId, performedBy);
+    }
+
+    public void block(Long walletId, String reason, String performedBy) {
+        if (walletId == null || reason == null || reason.isBlank()
+                || performedBy == null || performedBy.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Wallet, reason, and performed by are required");
+        }
+        Integer walletCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM wallets WHERE id = ?",
+                Integer.class, walletId);
+        if (walletCount == null || walletCount == 0) {
+            throw new IllegalArgumentException("Wallet not found");
+        }
+        blockRecorder.block(walletId, reason, performedBy);
     }
 
     public LocalDateTime getBlockedUntil(Long walletId) {
