@@ -2,6 +2,7 @@
 services:
   app:
     build: .
+    image: ${PAYLINK_IMAGE:-paylink:local}
     container_name: paylink-app
     ports:
       - "8080:8080"
@@ -14,6 +15,12 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
 
   db:
     image: postgres:17-alpine

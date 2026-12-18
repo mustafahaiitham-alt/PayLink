@@ -119,3 +119,21 @@
 | Prompt | Edit the ERD diagram. I want only variable names and their data types such as `INT`, `VARCHAR`, and `DECIMAL`, not example values or names such as electricity. |
 | Summary of Answer | Revised the ER Diagram to show only database column names and their data types (such as `INT`, `VARCHAR`, and `DECIMAL`), removing example values such as electricity. |
 | Verdict | Fixed – the diagram was corrected to use column names with data types only, and the revised version was accepted. |
+
+## Engineering implementation prompts (Copilot SDK in VS Code)
+
+| Date | Stage | Prompt summary | Decision / critique |
+|---|---|---|---|
+| 2026-12-18 | Testing | Add wallet/payment/fee unit tests, hard-case coverage, AquaCo rejection integration test, and a measurable domain coverage gate. | Added focused Mockito unit tests plus a PostgreSQL-backed AquaCo rejection test. Coverage is scoped to payment lifecycle, fee calculator, and payment state machine rather than claiming whole-project coverage. |
+| 2026-12-18 | CI/CD | Configure build, lint, test, Docker image build, health check, and local rollback guidance. | CI builds but does not publish or deploy images because no registry or target credentials are configured. |
+| 2026-12-18 | Documentation | Document API, architecture, five patterns, three ADRs, test report, deployment comparison, performance analysis, and limitations. | Explicitly documented that external providers are mocks, RabbitMQ is not wired to application messaging, and k6 has not been run. |
+| 2026-12-18 | TDD | Reproduce and fix notification delivery state when an SMS provider fails once and succeeds on retry. | Red: `1e481c2` test fails because status remains `RETRYING`. Green: `45daa15` allows status updates from `RETRYING`. Refactor: `3882a4b` centralizes attempt persistence and retry limit. |
+
+### Suggestions rejected or modified
+
+- A fixed-arrival load test was preferred over a fixed number of virtual
+  users because the requirement is a request rate of 100 payments/second.
+- Coverage is not represented as a repository-wide percentage; the gate
+  applies to selected payment/fee domain classes.
+- RabbitMQ presence in Compose is not treated as proof of messaging
+  integration; the current implementation gap is stated in the docs.
