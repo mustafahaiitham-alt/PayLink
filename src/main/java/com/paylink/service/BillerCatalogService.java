@@ -1,0 +1,127 @@
+package com.paylink.service;
+
+import com.paylink.entity.Biller;
+import com.paylink.entity.BillerService;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+@Service
+public class BillerCatalogService {
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public BillerCatalogService(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public List<Biller> listBillers() {
+        return jdbcTemplate.query(
+                "SELECT * FROM billers ORDER BY name",
+                (rs, rowNum) -> {
+                    Biller biller = new Biller();
+                    biller.setId(rs.getLong("id"));
+                    biller.setCode(rs.getString("code"));
+                    biller.setName(rs.getString("name"));
+                    biller.setAdapterType(rs.getString("adapter_type"));
+                    biller.setBaseUrl(rs.getString("base_url"));
+                    biller.setStatus(rs.getString("status"));
+                    biller.setCreatedAt(rs.getTimestamp("created_at")
+                            .toLocalDateTime());
+                    biller.setUpdatedAt(rs.getTimestamp("updated_at")
+                            .toLocalDateTime());
+                    return biller;
+                });
+    }
+
+    public Biller addBiller(String code, String name, String adapterType,
+                            String baseUrl, String performedBy) {
+        String normalized = code.trim().toUpperCase(Locale.ROOT);
+        Biller biller = jdbcTemplate.queryForObject(
+                "INSERT INTO billers "
+                        + "(code, name, adapter_type, base_url) "
+                        + "VALUES (?, ?, ?, ?) "
+                        + "RETURNING id, code, name, adapter_type, base_url, "
+                        + "status, created_at, updated_at",
+                (rs, rowNum) -> {
+                    Biller result = new Biller();
+                    result.setId(rs.getLong("id"));
+                    result.setCode(rs.getString("code"));
+                    result.setName(rs.getString("name"));
+                    result.setAdapterType(rs.getString("adapter_type"));
+                    result.setBaseUrl(rs.getString("base_url"));
+                    result.setStatus(rs.getString("status"));
+                    result.setCreatedAt(rs.getTimestamp("created_at")
+                            .toLocalDateTime());
+                    result.setUpdatedAt(rs.getTimestamp("updated_at")
+                            .toLocalDateTime());
+                    return result;
+                },
+                normalized, name, adapterType, baseUrl);
+        audit("ADD_BILLER", String.valueOf(biller.getId()),
+                "Added biller " + biller.getCode(), performedBy);
+        return biller;
+    }
+
+    public Biller updateBiller(Long id, String name, String adapterType,
+                               String baseUrl, String status,
+                               String performedBy) {
+        jdbcTemplate.update(
+                "UPDATE billers SET name = ?, adapter_type = ?, "
+                        + "base_url = ?, status = ?, "
+                        + "updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                name, adapterType, baseUrl, status, id);
+        audit("UPDATE_BILLER", String.valueOf(id),
+                "Updated biller " + id, performedBy);
+        return jdbcTemplate.queryForObject(
+                "SELECT * FROM billers WHERE id = ?",
+                (rs, rowNum) -> {
+                    Biller biller = new Biller();
+                    biller.setId(rs.getLong("id"));
+                    biller.setCode(rs.getString("code"));
+                    biller.setName(rs.getString("name"));
+                    biller.setAdapterType(rs.getString("adapter_type"));
+                    biller.setBaseUrl(rs.getString("base_url"));
+                    biller.setStatus(rs.getString("status"));
+                    biller.setCreatedAt(rs.getTimestamp("created_at")
+                            .toLocalDateTime());
+                    biller.setUpdatedAt(rs.getTimestamp("updated_at")
+                            .toLocalDateTime());
+                    return biller;
+                },
+                id);
+    }
+
+    public List<BillerService> listServices(String billerCode) {
+        return jdbcTemplate.query(
+                "SELECT bs.* FROM biller_services bs "
+                        + "JOIN billers b ON b.id = bs.biller_id "
+                        + "WHERE b.code = ? AND bs.status = 'ACTIVE'",
+                (rs, rowNum) -> mapService(rs),
+                billerCode.toUpperCase(Locale.ROOT));
+    }
+
+    private BillerService mapService(java.sql.ResultSet rs)
+            throws java.sql.SQLException {
+        BillerService service = new BillerService();
+        service.setId(rs.getLong("id"));
+        service.setBillerId(rs.getLong("biller_id"));
+        service.setCode(rs.getString("code"));
+        service.setName(rs.getString("name"));
+        service.setRequiredFields(rs.getString("required_fields"));
+        service.setStatus(rs.getString("status"));
+        service.setCreatedAt(rs.getTimestamp("created_at")
+                .toLocalDateTime());
+        return service;
+    }
+
+    private void audit(String action, String entityId,
+                       String details, String performedBy) {
+        jdbcTemplate.update(
+                "INSERT INTO administrative_audit_logs "
+                        + "(action, entity_type, entity_id, details, performed_by) "
+                        + "VALUES (?, 'BILLER', ?, ?, ?)",
+                action, entityId, details, performedBy);
+    }
+}
